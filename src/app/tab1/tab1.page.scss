@@ -1,0 +1,16 @@
+// Botón de stop cuadrado
+.stop-button {
+  --border-radius: 8px;
+  --height: 44px;
+  --width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+
+  &:not(.button-disabled) {
+    --box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  }
+
+  ion-icon {
+    font-size: 24px;
+  }
+}

@@ -1,0 +1,41 @@
+.preview-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background-color: var(--ion-color-light);
+  border-radius: 8px;
+  margin: 16px 0;
+}
+
+.barcode-preview {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--ion-color-medium);
+  border-radius: 4px;
+  background-color: white;
+}
+
+ion-card {
+  margin: 16px;
+}
+
+ion-button {
+  margin: 8px 0;
+}
+
+ion-accordion {
+  --border-radius: 8px;
+}
+
+.format-item {
+  h3 {
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+
+  p {
+    font-size: 0.9em;
+    color: var(--ion-color-medium);
+  }
+}

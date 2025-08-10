@@ -1,0 +1,355 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-title>Configuración</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="exportConfig()">
+        <ion-icon name="download" slot="icon-only"></ion-icon>
+      </ion-button>
+      <ion-button (click)="importConfig()">
+        <ion-icon name="cloud-upload" slot="icon-only"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <ion-header collapse="condense">
+    <ion-toolbar>
+      <ion-title size="large">Configuración</ion-title>
+    </ion-toolbar>
+  </ion-header>
+
+  <!-- Datos de la tienda -->
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Datos de la Tienda</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-item>
+        <ion-label position="stacked">Nombre de la tienda</ion-label>
+        <ion-input
+          [(ngModel)]="storeData.name"
+          (ionBlur)="saveStoreData()"
+          placeholder="Mi Tienda">
+        </ion-input>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Dirección</ion-label>
+        <ion-textarea
+          [(ngModel)]="storeData.address"
+          (ionBlur)="saveStoreData()"
+          placeholder="Dirección completa">
+        </ion-textarea>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Teléfono</ion-label>
+        <ion-input
+          [(ngModel)]="storeData.phone"
+          (ionBlur)="saveStoreData()"
+          placeholder="+34 000 000 000">
+        </ion-input>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Email</ion-label>
+        <ion-input
+          type="email"
+          [(ngModel)]="storeData.email"
+          (ionBlur)="saveStoreData()"
+          placeholder="info@mitienda.com">
+        </ion-input>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">NIF/CIF</ion-label>
+        <ion-input
+          [(ngModel)]="storeData.taxId"
+          (ionBlur)="saveStoreData()"
+          placeholder="B00000000">
+        </ion-input>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Sitio web</ion-label>
+        <ion-input
+          [(ngModel)]="storeData.website"
+          (ionBlur)="saveStoreData()"
+          placeholder="www.mitienda.com">
+        </ion-input>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Eslogan</ion-label>
+        <ion-input
+          [(ngModel)]="storeData.slogan"
+          (ionBlur)="saveStoreData()"
+          placeholder="Tu tienda de confianza">
+        </ion-input>
+      </ion-item>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Configuración de impresión -->
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Configuración de Impresión</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-item>
+        <ion-label position="stacked">Tamaño de papel</ion-label>
+        <ion-select
+          [(ngModel)]="printSettings.paperSize"
+          (ionChange)="savePrintSettings()">
+          <ion-select-option value="80mm">80mm (Tickets)</ion-select-option>
+          <ion-select-option value="58mm">58mm (Tickets pequeños)</ion-select-option>
+          <ion-select-option value="A4">A4 (Documentos)</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Número de copias</ion-label>
+        <ion-input
+          type="number"
+          min="1"
+          max="5"
+          [(ngModel)]="printSettings.copies"
+          (ionChange)="savePrintSettings()">
+        </ion-input>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Calidad de impresión</ion-label>
+        <ion-select
+          [(ngModel)]="printSettings.quality"
+          (ionChange)="savePrintSettings()">
+          <ion-select-option value="draft">Borrador</ion-select-option>
+          <ion-select-option value="normal">Normal</ion-select-option>
+          <ion-select-option value="high">Alta</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <!-- Márgenes -->
+      <ion-item-group>
+        <ion-item-divider>
+          <ion-label>Márgenes (mm)</ion-label>
+        </ion-item-divider>
+
+        <ion-item>
+          <ion-label position="stacked">Superior</ion-label>
+          <ion-input
+            type="number"
+            min="0"
+            max="20"
+            [(ngModel)]="printSettings.margins.top"
+            (ionChange)="savePrintSettings()">
+          </ion-input>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">Inferior</ion-label>
+          <ion-input
+            type="number"
+            min="0"
+            max="20"
+            [(ngModel)]="printSettings.margins.bottom"
+            (ionChange)="savePrintSettings()">
+          </ion-input>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">Izquierdo</ion-label>
+          <ion-input
+            type="number"
+            min="0"
+            max="20"
+            [(ngModel)]="printSettings.margins.left"
+            (ionChange)="savePrintSettings()">
+          </ion-input>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">Derecho</ion-label>
+          <ion-input
+            type="number"
+            min="0"
+            max="20"
+            [(ngModel)]="printSettings.margins.right"
+            (ionChange)="savePrintSettings()">
+          </ion-input>
+        </ion-item>
+      </ion-item-group>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Configuración de la aplicación -->
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Configuración de la Aplicación</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-item>
+        <ion-label position="stacked">Tema</ion-label>
+        <ion-select
+          [(ngModel)]="appSettings.theme"
+          (ionChange)="saveAppSettings()">
+          <ion-select-option value="light">Claro</ion-select-option>
+          <ion-select-option value="dark">Oscuro</ion-select-option>
+          <ion-select-option value="auto">Automático</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Idioma</ion-label>
+        <ion-select
+          [(ngModel)]="appSettings.language"
+          (ionChange)="saveAppSettings()">
+          <ion-select-option value="es">Español</ion-select-option>
+          <ion-select-option value="en">English</ion-select-option>
+          <ion-select-option value="fr">Français</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item>
+        <ion-checkbox
+          [(ngModel)]="appSettings.autoConnect"
+          (ionChange)="saveAppSettings()">
+        </ion-checkbox>
+        <ion-label class="ion-margin-start">
+          <h3>Conexión automática</h3>
+          <p>Conectar automáticamente a impresoras guardadas</p>
+        </ion-label>
+      </ion-item>
+
+      <ion-item>
+        <ion-checkbox
+          [(ngModel)]="appSettings.notifications"
+          (ionChange)="saveAppSettings()">
+        </ion-checkbox>
+        <ion-label class="ion-margin-start">
+          <h3>Notificaciones</h3>
+          <p>Mostrar notificaciones de la aplicación</p>
+        </ion-label>
+      </ion-item>
+
+      <ion-item>
+        <ion-checkbox
+          [(ngModel)]="appSettings.analytics"
+          (ionChange)="saveAppSettings()">
+        </ion-checkbox>
+        <ion-label class="ion-margin-start">
+          <h3>Analíticas</h3>
+          <p>Enviar datos de uso para mejorar la app</p>
+        </ion-label>
+      </ion-item>
+
+      <ion-item>
+        <ion-checkbox
+          [(ngModel)]="appSettings.debugMode"
+          (ionChange)="saveAppSettings()">
+        </ion-checkbox>
+        <ion-label class="ion-margin-start">
+          <h3>Modo debug</h3>
+          <p>Mostrar información técnica adicional</p>
+        </ion-label>
+      </ion-item>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Información del sistema -->
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Información del Sistema</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-item>
+        <ion-icon name="globe" slot="start"></ion-icon>
+        <ion-label>
+          <h3>Navegador</h3>
+          <p>{{ systemInfo.browser }} {{ systemInfo.browserVersion }}</p>
+        </ion-label>
+      </ion-item>
+
+      <ion-item>
+        <ion-icon name="desktop" slot="start"></ion-icon>
+        <ion-label>
+          <h3>Plataforma</h3>
+          <p>{{ systemInfo.platform }} ({{ systemInfo.deviceType }})</p>
+        </ion-label>
+      </ion-item>
+
+      <ion-item>
+        <ion-icon
+          [name]="systemInfo.bluetoothSupport ? 'bluetooth' : 'bluetooth-outline'"
+          [color]="systemInfo.bluetoothSupport ? 'success' : 'danger'"
+          slot="start">
+        </ion-icon>
+        <ion-label>
+          <h3>Soporte Bluetooth</h3>
+          <p>{{ systemInfo.bluetoothSupport ? 'Disponible' : 'No disponible' }}</p>
+        </ion-label>
+      </ion-item>
+
+      <ion-item>
+        <ion-icon name="information-circle" slot="start"></ion-icon>
+        <ion-label>
+          <h3>Versión de la App</h3>
+          <p>{{ systemInfo.appVersion }}</p>
+        </ion-label>
+      </ion-item>
+
+      <ion-item>
+        <ion-icon name="calendar" slot="start"></ion-icon>
+        <ion-label>
+          <h3>Fecha de compilación</h3>
+          <p>{{ systemInfo.buildDate | date:'medium' }}</p>
+        </ion-label>
+      </ion-item>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Acciones de configuración -->
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Acciones</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-button
+        expand="block"
+        fill="outline"
+        color="primary"
+        (click)="exportConfig()">
+        <ion-icon name="download" slot="start"></ion-icon>
+        Exportar Configuración
+      </ion-button>
+
+      <ion-button
+        expand="block"
+        fill="outline"
+        color="secondary"
+        (click)="importConfig()">
+        <ion-icon name="cloud-upload" slot="start"></ion-icon>
+        Importar Configuración
+      </ion-button>
+
+      <ion-button
+        expand="block"
+        fill="outline"
+        color="warning"
+        (click)="resetConfig()">
+        <ion-icon name="refresh" slot="start"></ion-icon>
+        Resetear a Valores por Defecto
+      </ion-button>
+
+      <ion-button
+        expand="block"
+        fill="outline"
+        color="danger"
+        (click)="clearAllData()">
+        <ion-icon name="trash" slot="start"></ion-icon>
+        Limpiar Todos los Datos
+      </ion-button>
+    </ion-card-content>
+  </ion-card>
+</ion-content>

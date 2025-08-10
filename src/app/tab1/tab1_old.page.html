@@ -1,0 +1,422 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-title>
+      Impresoras Bluetooth
+    </ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="startScan()" [disabled]="isScanning">
+        <ion-icon name="bluetooth" slot="icon-only"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <ion-header collapse="condense">
+    <ion-toolbar>
+      <ion-title size="large">Impresoras Bluetooth</ion-title>
+    </ion-toolbar>
+  </ion-header>
+
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-title>
+      Impresoras Bluetooth
+    </ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <ion-header collapse="condense">
+    <ion-toolbar>
+      <ion-title size="large">Impresoras Bluetooth</ion-title>
+    </ion-toolbar>
+  </ion-header>
+
+  <!-- Agregar nueva impresora -->
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>
+        <ion-icon name="add-circle" color="primary"></ion-icon>
+        Agregar Impresora
+      </ion-card-title>
+      <ion-card-subtitle>
+        Busca, conecta y configura una nueva impresora Bluetooth
+      </ion-card-subtitle>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-button
+        expand="block"
+        fill="solid" 
+        color="primary"
+        (click)="addNewPrinter()"
+        [disabled]="isScanning">
+        <ion-icon name="bluetooth" slot="start"></ion-icon>
+        <span *ngIf="!isScanning">Buscar y Conectar Impresora</span>
+        <span *ngIf="isScanning">Buscando...</span>
+        <ion-spinner name="crescent" slot="end" *ngIf="isScanning"></ion-spinner>
+      </ion-button>
+    </ion-card-content>
+  </ion-card>
+            (click)="startScan()"
+            [disabled]="isScanning"
+            color="primary">
+            <ion-icon name="bluetooth" slot="start"></ion-icon>
+            {{ isScanning ? 'Buscando...' : 'Buscar Impresoras' }}
+          </ion-button>
+        </ion-col>
+        <ion-col size="auto">
+          <ion-button
+            shape="round"
+            fill="solid"
+            (click)="stopScan()"
+            [disabled]="!isScanning"
+            [color]="isScanning ? 'danger' : 'medium'"
+            class="stop-button">
+            <ion-icon name="stop" slot="icon-only"></ion-icon>
+          </ion-button>
+        </ion-col>
+      </ion-row>
+
+      <!-- Filtros de búsqueda -->
+      <ion-item>
+        <ion-label position="stacked">Tipo de impresora</ion-label>
+        <ion-select
+          [(ngModel)]="searchFilters.printerType"
+          (ionChange)="applyFilters()"
+          placeholder="Todos los tipos">
+          <ion-select-option value="">Todos</ion-select-option>
+          <ion-select-option value="ZEBRA">Zebra</ion-select-option>
+          <ion-select-option value="ESCPOS">ESC/POS</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item>
+        <ion-checkbox [(ngModel)]="searchFilters.onlyPaired"></ion-checkbox>
+        <ion-label class="ion-margin-start">Solo impresoras emparejadas</ion-label>
+      </ion-item>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Estado de escaneo -->
+  <ion-card *ngIf="isScanning">
+    <ion-card-content>
+      <ion-item>
+        <ion-spinner name="crescent" slot="start"></ion-spinner>
+        <ion-label>
+          <h3>Buscando impresoras Bluetooth...</h3>
+          <p>{{ scannedDevicesCount }} impresoras encontradas</p>
+        </ion-label>
+        <ion-button fill="clear" (click)="stopScan()" slot="end">
+          <ion-icon name="stop" slot="icon-only"></ion-icon>
+        </ion-button>
+      </ion-item>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Impresoras guardadas/conectadas -->
+  <ion-card *ngIf="savedPrinters.length > 0">
+    <ion-card-header>
+      <ion-card-title>
+        Impresoras Guardadas
+        <ion-badge color="primary" slot="end">{{ savedPrinters.length }}</ion-badge>
+      </ion-card-title>
+      <ion-card-subtitle>Impresoras configuradas y guardadas</ion-card-subtitle>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-list>
+        <ion-item *ngFor="let printer of savedPrinters" lines="full">
+          <ion-icon
+            [name]="printer.type === 'ZEBRA' ? 'print' : 'receipt'"
+            slot="start"
+            [color]="printer.isConnected ? 'success' : (printer.isDefault ? 'warning' : 'medium')">
+          </ion-icon>
+
+          <ion-label>
+            <h2>
+              {{ printer.name }}
+              <ion-chip *ngIf="printer.isDefault" color="warning" size="small">
+                <ion-icon name="star"></ion-icon>
+                <ion-label>Por defecto</ion-label>
+              </ion-chip>
+              <ion-chip *ngIf="printer.isConnected" color="success" size="small">
+                <ion-icon name="checkmark"></ion-icon>
+                <ion-label>Conectada</ion-label>
+              </ion-chip>
+            </h2>
+            <p>{{ printer.type }} - {{ printer.connectionType }}</p>
+            <p *ngIf="printer.lastConnected" class="text-muted">
+              <ion-icon name="time" size="small"></ion-icon>
+              Última conexión: {{ printer.lastConnected | date:'short' }}
+            </p>
+          </ion-label>
+
+          <!-- Botones de acción -->
+          <ion-button
+            *ngIf="!printer.isConnected"
+            fill="clear"
+            color="primary"
+            (click)="connectToPrinter(printer)">
+            <ion-icon name="link" slot="icon-only"></ion-icon>
+          </ion-button>
+
+          <ion-button
+            *ngIf="printer.isConnected"
+            fill="clear"
+            color="danger"
+            (click)="disconnectPrinter(printer.id)">
+            <ion-icon name="unlink" slot="icon-only"></ion-icon>
+          </ion-button>
+
+          <ion-button
+            fill="clear"
+            color="warning"
+            (click)="setAsDefault(printer.id)"
+            [disabled]="printer.isDefault">
+            <ion-icon name="star" slot="icon-only"></ion-icon>
+          </ion-button>
+
+          <ion-button
+            fill="clear"
+            color="medium"
+            (click)="showPrinterOptions(printer)">
+            <ion-icon name="ellipsis-vertical" slot="icon-only"></ion-icon>
+          </ion-button>
+        </ion-item>
+      </ion-list>
+
+      <!-- Acciones rápidas -->
+      <ion-row class="ion-margin-top">
+        <ion-col size="6">
+          <ion-button
+            expand="block"
+            fill="outline"
+            color="success"
+            (click)="connectAllSaved()"
+            [disabled]="!hasDisconnectedSavedPrinters()">
+            <ion-icon name="link" slot="start"></ion-icon>
+            Conectar Todas
+          </ion-button>
+        </ion-col>
+        <ion-col size="6">
+          <ion-button
+            expand="block"
+            fill="outline"
+            color="danger"
+            (click)="disconnectAll()"
+            [disabled]="!hasConnectedPrinters()">
+            <ion-icon name="unlink" slot="start"></ion-icon>
+            Desconectar Todas
+          </ion-button>
+        </ion-col>
+      </ion-row>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Dispositivos disponibles -->
+  <ion-card *ngIf="availablePrinters.length > 0">
+    <ion-card-header>
+      <ion-card-title>
+        Impresoras Encontradas
+        <ion-badge color="secondary" slot="end">{{ availablePrinters.length }}</ion-badge>
+      </ion-card-title>
+      <ion-card-subtitle>Impresoras Bluetooth detectadas</ion-card-subtitle>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-list>
+        <ion-item *ngFor="let printer of availablePrinters" lines="full">
+          <ion-icon
+            [name]="printer.type === 'ZEBRA' ? 'print' : 'receipt'"
+            slot="start"
+            [color]="isAlreadySaved(printer.id) ? 'success' : 'medium'">
+          </ion-icon>
+
+          <ion-label>
+            <h2>
+              {{ printer.name }}
+              <ion-chip *ngIf="isAlreadySaved(printer.id)" color="success" size="small">
+                <ion-icon name="bookmark"></ion-icon>
+                <ion-label>Guardada</ion-label>
+              </ion-chip>
+            </h2>
+            <p>{{ printer.type }} - {{ printer.connectionType }}</p>
+            <p class="text-muted">
+              <ion-icon name="radio" size="small"></ion-icon>
+              Señal: {{ getSignalStrength(printer.rssi) }}
+            </p>
+          </ion-label>
+
+          <!-- Botones de acción -->
+          <ion-button
+            *ngIf="!isAlreadySaved(printer.id)"
+            fill="clear"
+            color="primary"
+            (click)="savePrinter(printer)">
+            <ion-icon name="bookmark" slot="icon-only"></ion-icon>
+          </ion-button>
+
+          <ion-button
+            fill="clear"
+            color="success"
+            (click)="connectToPrinter(printer)"
+            [disabled]="printer.isConnecting">
+            <ion-icon [name]="printer.isConnecting ? 'hourglass' : 'link'" slot="icon-only"></ion-icon>
+          </ion-button>
+
+          <ion-button
+            fill="clear"
+            color="medium"
+            (click)="showDeviceInfo(printer)">
+            <ion-icon name="information-circle" slot="icon-only"></ion-icon>
+          </ion-button>
+        </ion-item>
+      </ion-list>
+
+      <!-- Mensaje si no hay dispositivos -->
+      <ion-item *ngIf="availablePrinters.length === 0 && !isScanning" lines="none">
+        <ion-icon name="bluetooth-outline" slot="start" color="medium"></ion-icon>
+        <ion-label>
+          <h3>No se encontraron impresoras</h3>
+          <p>Inicia una búsqueda para encontrar impresoras Bluetooth</p>
+        </ion-label>
+      </ion-item>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Mensaje inicial -->
+  <ion-card *ngIf="savedPrinters.length === 0 && availablePrinters.length === 0 && !isScanning">
+    <ion-card-content>
+      <ion-item lines="none">
+        <ion-icon name="bluetooth" slot="start" color="primary" size="large"></ion-icon>
+        <ion-label>
+          <h2>Gestión de Impresoras Bluetooth</h2>
+          <p>Busca y conecta impresoras Zebra y ESC/POS para comenzar a imprimir</p>
+        </ion-label>
+      </ion-item>
+
+      <ion-button
+        expand="block"
+        color="primary"
+        class="ion-margin-top"
+        (click)="startScan()">
+        <ion-icon name="search" slot="start"></ion-icon>
+        Buscar Impresoras
+      </ion-button>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Configuración de conexión -->
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Configuración</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-item>
+        <ion-checkbox [(ngModel)]="connectionConfig.autoReconnect"></ion-checkbox>
+        <ion-label class="ion-margin-start">
+          <h3>Reconexión automática</h3>
+          <p>Conectar automáticamente al iniciar la app</p>
+        </ion-label>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Timeout de conexión (ms)</ion-label>
+        <ion-input
+          type="number"
+          [(ngModel)]="connectionConfig.connectionTimeout"
+          (ionChange)="updateConnectionConfig()">
+        </ion-input>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Intentos de reconexión</ion-label>
+        <ion-input
+          type="number"
+          [(ngModel)]="connectionConfig.retryAttempts"
+          (ionChange)="updateConnectionConfig()">
+        </ion-input>
+      </ion-item>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Estado de Bluetooth -->
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Estado del Sistema</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-item>
+        <ion-icon
+          [name]="bluetoothSupported ? 'bluetooth' : 'bluetooth-outline'"
+          [color]="bluetoothSupported ? 'success' : 'danger'"
+          slot="start">
+        </ion-icon>
+        <ion-label>
+          <h3>Soporte Bluetooth</h3>
+          <p>{{ bluetoothSupported ? 'Disponible' : 'No disponible' }}</p>
+        </ion-label>
+      </ion-item>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Pruebas y diagnóstico -->
+  <ion-card *ngIf="hasConnectedPrinters()">
+    <ion-card-header>
+      <ion-card-title>Pruebas y Diagnóstico</ion-card-title>
+      <ion-card-subtitle>Verificar funcionamiento de impresoras</ion-card-subtitle>
+    </ion-card-header>
+    <ion-card-content>
+      <!-- Selector de impresora para pruebas -->
+      <ion-item *ngIf="getConnectedPrinters().length > 1">
+        <ion-label position="stacked">Impresora para pruebas</ion-label>
+        <ion-select [(ngModel)]="selectedPrinterForTest" placeholder="Seleccionar impresora">
+          <ion-select-option
+            *ngFor="let printer of getConnectedPrinters()"
+            [value]="printer.id">
+            {{ printer.name }} ({{ printer.type }})
+          </ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <!-- Botones de prueba -->
+      <ion-row>
+        <ion-col size="6">
+          <ion-button
+            expand="block"
+            fill="outline"
+            color="primary"
+            (click)="testPrint()"
+            [disabled]="!canTestPrint()">
+            <ion-icon name="print" slot="start"></ion-icon>
+            Página de Prueba
+          </ion-button>
+        </ion-col>
+        <ion-col size="6">
+          <ion-button
+            expand="block"
+            fill="outline"
+            color="secondary"
+            (click)="testConnection()"
+            [disabled]="!canTestPrint()">
+            <ion-icon name="pulse" slot="start"></ion-icon>
+            Test Conexión
+          </ion-button>
+        </ion-col>
+      </ion-row>
+
+      <!-- Información de diagnóstico -->
+      <ion-item *ngIf="lastTestResult" lines="none">
+        <ion-icon
+          [name]="lastTestResult.success ? 'checkmark-circle' : 'close-circle'"
+          [color]="lastTestResult.success ? 'success' : 'danger'"
+          slot="start">
+        </ion-icon>
+        <ion-label>
+          <h3>{{ lastTestResult.success ? 'Prueba exitosa' : 'Error en prueba' }}</h3>
+          <p>{{ lastTestResult.message }}</p>
+          <p class="text-muted">{{ lastTestResult.timestamp | date:'short' }}</p>
+        </ion-label>
+      </ion-item>
+    </ion-card-content>
+  </ion-card>
+</ion-content>
