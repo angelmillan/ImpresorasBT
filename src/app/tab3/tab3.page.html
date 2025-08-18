@@ -162,22 +162,28 @@
   </ion-card>
 
   <!-- Acciones -->
-  <ion-card *ngIf="labelData.code && codeValidation.valid">
+  <ion-card>
     <ion-card-content>
       <ion-button
         expand="block"
         color="primary"
         (click)="printLabel()"
-        [disabled]="!hasZebraPrinter">
+        [disabled]="!hasZebraPrinter || !labelData.code || !codeValidation.valid">
         <ion-icon name="print" slot="start"></ion-icon>
-        Imprimir {{ labelData.quantity }} etiqueta(s)
+        <span *ngIf="!labelData.code">Ingresa un código para imprimir</span>
+        <span *ngIf="labelData.code && !codeValidation.valid">Código inválido - Revisa el formato</span>
+        <span *ngIf="labelData.code && codeValidation.valid && !hasZebraPrinter">Sin impresora Zebra conectada</span>
+        <span *ngIf="labelData.code && codeValidation.valid && hasZebraPrinter">
+          Imprimir {{ labelData.quantity }} etiqueta<span *ngIf="labelData.quantity !== 1">s</span>
+        </span>
       </ion-button>
 
       <ion-button
         expand="block"
         fill="outline"
         color="secondary"
-        (click)="saveAsTemplate()">
+        (click)="saveAsTemplate()"
+        [disabled]="!labelData.code || !codeValidation.valid">
         <ion-icon name="save" slot="start"></ion-icon>
         Guardar como Plantilla
       </ion-button>

@@ -93,23 +93,50 @@ export class LabelService {
 
     try {
       const zplCommand = this.generateZPLCommand(labelToPrint, copies);
+      console.log('Comando ZPL generado:', zplCommand);
 
       if (printerId) {
-        await this.bluetooth.sendCommand(printerId, zplCommand);
+        // Usar impresora específica
+        await this.bluetooth.sendCommand(printerId, zplCommand, 'etiqueta');
       } else {
-        // Usar impresora Zebra por defecto
-        const connectedPrinters = await this.bluetooth.getConnectedPrinters().toPromise();
-        const zebraPrinter = connectedPrinters?.find(p => p.type === 'ZEBRA');
+        // Buscar impresora Zebra conectada
+        return new Promise((resolve, reject) => {
+          this.bluetooth.getConnectedPrinters().subscribe({
+            next: async (connectedPrinters) => {
+              try {
+                const zebraPrinters = connectedPrinters?.filter(p => p.type === 'ZEBRA' && p.isConnected) || [];
+                console.log('Impresoras Zebra encontradas:', zebraPrinters);
 
-        if (zebraPrinter) {
-          await this.bluetooth.sendCommand(zebraPrinter.id, zplCommand);
-        } else {
-          throw new Error('No hay impresoras Zebra conectadas');
-        }
+                if (zebraPrinters.length === 0) {
+                  reject(new Error('No hay impresoras Zebra conectadas. Ve al Tab 1 para conectar una impresora.'));
+                  return;
+                }
+
+                // Usar la primera Zebra conectada (o la por defecto)
+                const defaultZebra = zebraPrinters.find(p => p.isDefault) || zebraPrinters[0];
+                console.log('Usando impresora Zebra:', defaultZebra.name);
+                
+                await this.bluetooth.sendCommand(defaultZebra.id, zplCommand, 'etiqueta');
+                resolve();
+              } catch (error) {
+                reject(error);
+              }
+            },
+            error: (error) => {
+              reject(error);
+            }
+          });
+        });
       }
     } catch (error) {
       console.error('Error imprimiendo etiqueta:', error);
-      throw error;
+
+      // Re-lanzar el error con mensaje mejorado si es necesario
+      if (error instanceof Error) {
+        throw error;
+      } else {
+        throw new Error('Error desconocido al imprimir etiqueta');
+      }
     }
   }
 

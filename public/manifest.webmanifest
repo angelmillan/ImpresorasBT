@@ -1,9 +1,19 @@
 {
-  "name": "app",
-  "short_name": "app",
+  "name": "Impresoras Bluetooth",
+  "short_name": "ImpresorasBT",
+  "description": "Aplicación PWA para gestión de impresoras Bluetooth ZEBRA y ESC/POS",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "portrait-primary",
   "scope": "./",
   "start_url": "./",
+  "theme_color": "#3880ff",
+  "background_color": "#ffffff",
+  "categories": ["productivity", "utilities"],
+  "lang": "es",
+  "dir": "ltr",
+  "id": "com.impresorasbt.pwa",
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "icons/icon-72x72.png",
@@ -53,5 +63,55 @@
       "type": "image/png",
       "purpose": "maskable any"
     }
-  ]
+  ],
+  "screenshots": [
+    {
+      "src": "icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Vista principal de la aplicación"
+    },
+    {
+      "src": "icons/icon-384x384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Vista móvil"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Conectar Impresora",
+      "short_name": "Conectar",
+      "description": "Buscar y conectar impresoras Bluetooth",
+      "url": "./tabs/tab1",
+      "icons": [{ "src": "icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Imprimir Ticket",
+      "short_name": "Ticket",
+      "description": "Crear e imprimir tickets ESC/POS",
+      "url": "./tabs/tab2",
+      "icons": [{ "src": "icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Imprimir Etiqueta",
+      "short_name": "Etiqueta",
+      "description": "Crear e imprimir etiquetas Zebra",
+      "url": "./tabs/tab3",
+      "icons": [{ "src": "icons/icon-192x192.png", "sizes": "192x192" }]
+    }
+  ],
+  "related_applications": [],
+  "protocol_handlers": [
+    {
+      "protocol": "web+printer",
+      "url": "./?action=print&data=%s"
+    }
+  ],
+  "handle_links": "preferred",
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  }
 }

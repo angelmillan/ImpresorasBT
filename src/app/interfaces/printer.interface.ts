@@ -8,6 +8,7 @@ export interface BluetoothPrinter {
   isDefault: boolean;
   lastConnected?: Date;
   rssi?: number;
+  bluetoothDevice?: any; // Referencia al dispositivo Bluetooth para reutilizar la conexión
 }
 
 export interface PrinterConfiguration {

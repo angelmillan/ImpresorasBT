@@ -161,18 +161,27 @@ export class Tab3Page implements OnInit, OnDestroy, AfterViewInit {
     this.labelData.type = this.selectedBarcodeType;
     this.labelData.code = '';
     this.codeValidation = { valid: false, message: '' };
+    
+    // Limpiar el canvas si existe
+    if (this.canvasRef) {
+      const canvas = this.canvasRef.nativeElement;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
   }
 
   validateCode() {
     if (!this.labelData.code) {
-      this.codeValidation = { valid: false, message: '' };
+      this.codeValidation = { valid: false, message: 'Ingresa un código' };
       return;
     }
 
     const validation = this.labelService.validateCode(this.labelData.code, this.labelData.type);
     this.codeValidation = {
       valid: validation.valid,
-      message: validation.message || ''
+      message: validation.message || (validation.valid ? 'Código válido ✓' : 'Código inválido')
     };
 
     if (this.codeValidation.valid) {
@@ -223,17 +232,23 @@ export class Tab3Page implements OnInit, OnDestroy, AfterViewInit {
   }
 
   async printLabel() {
+    console.log('=== INICIANDO IMPRESIÓN DE ETIQUETA ===');
+    
     if (!this.labelData.code || !this.codeValidation.valid) {
+      console.warn('Código inválido:', this.labelData.code, 'Validación:', this.codeValidation);
       this.showToast('Por favor, ingresa un código válido', 'warning');
       return;
     }
 
     if (!this.hasZebraPrinter) {
-      this.showToast('No hay impresoras Zebra conectadas', 'warning');
+      console.warn('No hay impresoras Zebra conectadas. Impresoras disponibles:', this.zebraPrinters);
+      this.showToast('No hay impresoras Zebra conectadas. Ve al Tab 1 para conectar una impresora.', 'warning');
       return;
     }
 
     try {
+      console.log('Datos de etiqueta:', this.labelData);
+      
       // Crear etiqueta con el servicio
       const label = this.labelService.createLabel(
         this.labelData.code,
@@ -247,15 +262,25 @@ export class Tab3Page implements OnInit, OnDestroy, AfterViewInit {
       label.size = { ...this.labelData.size };
       label.position = { ...this.labelData.position };
 
+      console.log('Etiqueta creada:', label);
+      console.log('Enviando a impresión...');
+
       await this.labelService.printLabel(label);
+      
+      console.log('✅ Impresión completada exitosamente');
       this.showToast(`${this.labelData.quantity} etiqueta(s) enviada(s) a impresión`, 'success');
 
     } catch (error) {
-      console.error('Error imprimiendo etiqueta:', error);
-      await this.showAlert(
-        'Error de Impresión',
-        error instanceof Error ? error.message : 'No se pudo imprimir la etiqueta'
-      );
+      console.error('❌ Error imprimiendo etiqueta:', error);
+
+      // Mostrar mensaje específico según el tipo de error
+      const errorMessage = error instanceof Error ? error.message : 'No se pudo imprimir la etiqueta';
+
+      if (errorMessage.includes('conectada') || errorMessage.includes('Tab 1')) {
+        this.showToast(errorMessage, 'warning');
+      } else {
+        await this.showAlert('Error de Impresión', errorMessage);
+      }
     }
   }
 
@@ -341,6 +366,8 @@ export class Tab3Page implements OnInit, OnDestroy, AfterViewInit {
 
   async testPrint(printerId: string) {
     try {
+      console.log('Iniciando impresión de prueba para:', printerId);
+      
       const testLabel = this.labelService.createLabel(
         '123456789012',
         'EAN13',
@@ -348,12 +375,14 @@ export class Tab3Page implements OnInit, OnDestroy, AfterViewInit {
         'Etiqueta de prueba'
       );
 
+      console.log('Etiqueta de prueba creada:', testLabel);
       await this.labelService.printLabel(testLabel, printerId, 1);
       this.showToast('Etiqueta de prueba enviada', 'success');
 
     } catch (error) {
       console.error('Error en impresión de prueba:', error);
-      this.showToast('Error en impresión de prueba', 'danger');
+      const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
+      this.showToast(`Error en impresión de prueba: ${errorMessage}`, 'danger');
     }
   }
 

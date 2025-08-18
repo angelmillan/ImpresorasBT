@@ -36,6 +36,26 @@
         <span *ngIf="isScanning">Buscando...</span>
         <ion-spinner name="crescent" slot="end" *ngIf="isScanning"></ion-spinner>
       </ion-button>
+
+      <!-- Botones de ayuda de permisos -->
+      <div style="margin-top: 16px; display: flex; gap: 8px;">
+        <ion-button
+          fill="outline"
+          size="small"
+          color="medium"
+          (click)="showPermissionHelp()">
+          <ion-icon name="help" slot="start"></ion-icon>
+          Ayuda
+        </ion-button>
+        <ion-button
+          fill="outline"
+          size="small"
+          color="medium"
+          (click)="checkPermissions()">
+          <ion-icon name="shield" slot="start"></ion-icon>
+          Verificar Permisos
+        </ion-button>
+      </div>
     </ion-card-content>
   </ion-card>
 

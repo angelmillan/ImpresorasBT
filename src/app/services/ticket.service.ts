@@ -122,14 +122,14 @@ export class TicketService {
       const escposCommand = await this.generateESCPOSCommand(ticketToPrint);
 
       if (printerId) {
-        await this.bluetooth.sendCommand(printerId, escposCommand);
+        await this.bluetooth.sendCommand(printerId, escposCommand, 'ticket');
       } else {
         // Usar impresora por defecto
         const defaultPrinter = this.bluetooth.getDefaultPrinter();
 
         if (defaultPrinter) {
           console.log('Enviando ticket a impresora por defecto:', defaultPrinter.name);
-          await this.bluetooth.sendCommand(defaultPrinter.id, escposCommand);
+          await this.bluetooth.sendCommand(defaultPrinter.id, escposCommand, 'ticket');
         } else {
           throw new Error('No hay impresoras conectadas. Por favor, conecta una impresora desde la pestaña "Impresoras Bluetooth"');
         }

@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { StorageService } from './storage.service';
+import { PermissionService } from './permission.service';
 import { BluetoothPrinter, ConnectionConfig } from '../interfaces/printer.interface';
 
 declare let navigator: any;
@@ -21,7 +22,10 @@ export class BluetoothService {
 
   private readonly STORAGE_KEY = 'bluetooth_printers';
 
-  constructor(private storage: StorageService) {
+  constructor(
+    private storage: StorageService,
+    private permissionService: PermissionService
+  ) {
     this.initializeService();
   }
 
@@ -49,13 +53,10 @@ export class BluetoothService {
   }
 
   private async autoReconnectPrinters(printers: BluetoothPrinter[]) {
-    for (const printer of printers) {
-      try {
-        await this.connectToPrinter(printer);
-      } catch (error) {
-        console.warn(`No se pudo reconectar con ${printer.name}:`, error);
-      }
-    }
+    // No intentar reconectar automáticamente durante la inicialización
+    // ya que navigator.bluetooth.requestDevice() requiere acción del usuario
+    console.log('Auto-reconexión deshabilitada para cumplir con políticas de Bluetooth Web API');
+    console.log(`Impresoras guardadas disponibles para reconexión manual: ${printers.map(p => p.name).join(', ')}`);
   }
 
   // Observables
@@ -91,8 +92,28 @@ export class BluetoothService {
     return firstConnected;
   }
 
+  // Método para obtener impresoras guardadas (sin conectar automáticamente)
+  async getSavedPrinters(): Promise<BluetoothPrinter[]> {
+    try {
+      const saved = await this.storage.get(this.STORAGE_KEY);
+      return Array.isArray(saved) ? saved : [];
+    } catch (error) {
+      console.error('Error cargando impresoras guardadas:', error);
+      return [];
+    }
+  }
+
   // Buscar, conectar y guardar impresora en un solo paso
   async searchAndConnectPrinter(printerType?: 'ZEBRA' | 'ESCPOS'): Promise<BluetoothPrinter> {
+    // Solicitar permisos de Bluetooth primero
+    const hasPermission = await this.permissionService.requestBluetoothPermission(
+      'buscar y conectar impresoras'
+    );
+
+    if (!hasPermission) {
+      throw new Error('Permisos de Bluetooth denegados por el usuario');
+    }
+
     if (!this.isBluetoothSupported()) {
       throw new Error('Bluetooth no soportado en este navegador');
     }
@@ -110,6 +131,15 @@ export class BluetoothService {
         throw new Error('No se seleccionó ningún dispositivo');
       }
 
+      // Solicitar confirmación para conectar con el dispositivo específico
+      const shouldConnect = await this.permissionService.requestConnectPermission(
+        device.name || 'Dispositivo desconocido'
+      );
+
+      if (!shouldConnect) {
+        throw new Error('Conexión cancelada por el usuario');
+      }
+
       // Crear objeto de impresora con tipo especificado o detectado automáticamente
       const printer: BluetoothPrinter = {
         id: device.id,
@@ -118,7 +148,8 @@ export class BluetoothService {
         connectionType: 'BLUETOOTH_LE',
         deviceId: device.id,
         isConnected: false,
-        isDefault: false // Se establecerá más tarde
+        isDefault: false, // Se establecerá más tarde
+        bluetoothDevice: device // Almacenar referencia del dispositivo
       };
 
       // Conectar
@@ -247,11 +278,27 @@ export class BluetoothService {
     await this.savePrinters();
   }
 
-  async sendCommand(printerId: string, command: string): Promise<void> {
+  async sendCommand(printerId: string, command: string, dataType?: 'ticket' | 'etiqueta'): Promise<void> {
     const printer = this.connectedPrinters.value.find(p => p.id === printerId);
 
-    if (!printer || !printer.isConnected) {
-      throw new Error('Impresora no conectada');
+    if (!printer) {
+      throw new Error('Impresora no encontrada. Reconecta la impresora desde el Tab 1.');
+    }
+
+    if (!printer.isConnected) {
+      throw new Error(`La impresora ${printer.name} no está conectada. Reconecta la impresora desde el Tab 1.`);
+    }
+
+    // Solicitar permiso específico para imprimir
+    if (dataType) {
+      const hasPermission = await this.permissionService.requestPrintPermission(
+        printer.name,
+        dataType
+      );
+
+      if (!hasPermission) {
+        throw new Error('Impresión cancelada por el usuario');
+      }
     }
 
     try {
@@ -263,7 +310,12 @@ export class BluetoothService {
       }
     } catch (error) {
       console.error('Error enviando comando:', error);
-      throw error;
+      // Marcar como desconectada si hay error de comunicación
+      printer.isConnected = false;
+      this.connectedPrinters.next([...this.connectedPrinters.value]);
+      await this.savePrinters();
+
+      throw new Error(`Error de comunicación con ${printer.name}. Reconecta la impresora desde el Tab 1.`);
     }
   }
 
@@ -296,11 +348,28 @@ export class BluetoothService {
     }
 
     try {
-      const device = await navigator.bluetooth.requestDevice({
-        filters: [{ name: printer.name }]
-      });
+      let device = printer.bluetoothDevice;
 
-      await device.gatt.connect();
+      // Si no tenemos referencia del dispositivo, buscarlo
+      if (!device) {
+        device = await navigator.bluetooth.requestDevice({
+          filters: [{ name: printer.name }],
+          optionalServices: [
+            'battery_service',
+            'generic_access',
+            'generic_attribute',
+            '49535343-fe7d-4ae5-8fa9-9fafd205e455' // Servicio común para impresoras
+          ]
+        });
+        // Almacenar referencia para uso futuro
+        printer.bluetoothDevice = device;
+      }
+
+      // Conectar si no está conectado
+      if (!device.gatt?.connected) {
+        await device.gatt.connect();
+      }
+
       console.log(`Conectado a ${printer.name} vía Bluetooth LE`);
 
     } catch (error) {
@@ -315,21 +384,183 @@ export class BluetoothService {
 
   private async disconnectBluetoothLE(printer: BluetoothPrinter): Promise<void> {
     console.log(`Desconectando ${printer.name} de Bluetooth LE`);
-    // Implementar desconexión Bluetooth LE
+
+    if (printer.bluetoothDevice && printer.bluetoothDevice.gatt?.connected) {
+      try {
+        printer.bluetoothDevice.gatt.disconnect();
+        console.log(`${printer.name} desconectado exitosamente`);
+      } catch (error) {
+        console.warn(`Error desconectando ${printer.name}:`, error);
+      }
+    }
   }
 
   private async disconnectBluetoothClassic(printer: BluetoothPrinter): Promise<void> {
     // Implementar desconexión Bluetooth Classic
   }
 
+  private async sendCommandToCharacteristic(characteristic: any, command: string): Promise<void> {
+    // Convertir comando a bytes
+    const encoder = new TextEncoder();
+    const data = encoder.encode(command);
+
+    // Enviar datos en chunks para mayor compatibilidad (máximo 20 bytes por vez)
+    const chunkSize = 20;
+    for (let i = 0; i < data.length; i += chunkSize) {
+      const chunk = data.slice(i, i + chunkSize);
+
+      if (characteristic.properties.writeWithoutResponse) {
+        await characteristic.writeValueWithoutResponse(chunk);
+      } else if (characteristic.properties.write) {
+        await characteristic.writeValue(chunk);
+      } else {
+        throw new Error('Característica no soporta escritura');
+      }
+
+      // Pequeño delay entre chunks
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+  }
+
   private async sendZebraCommand(printer: BluetoothPrinter, command: string): Promise<void> {
     try {
       console.log(`Enviando comando ZPL a ${printer.name}:`, command);
 
-      // Simular delay de impresión
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      if (!('bluetooth' in navigator)) {
+        throw new Error('Bluetooth no soportado en este navegador');
+      }
+
+      let device = printer.bluetoothDevice;
+
+      // Si no tenemos referencia del dispositivo, buscarlo
+      if (!device) {
+        // Usar acceptAllDevices para obtener acceso a todos los servicios
+        device = await navigator.bluetooth.requestDevice({
+          filters: [{ name: printer.name }],
+          optionalServices: [] // Array vacío para permitir acceso a todos los servicios
+        });
+        // Almacenar referencia para uso futuro
+        printer.bluetoothDevice = device;
+      }
+
+      if (!device.gatt) {
+        throw new Error('GATT no disponible en el dispositivo');
+      }
+
+      // Conectar si no está conectado
+      let server;
+      if (!device.gatt.connected) {
+        server = await device.gatt.connect();
+      } else {
+        server = device.gatt;
+      }
+
+      console.log('Conectado al dispositivo GATT');
+
+      try {
+        try {
+        // Obtener todos los servicios disponibles del dispositivo
+        const allServices = await server.getPrimaryServices();
+        console.log('Servicios disponibles en el dispositivo:', allServices.map((s: any) => s.uuid));
+
+        let sentSuccessfully = false;
+
+        // Buscar directamente en todos los servicios disponibles
+        for (const service of allServices) {
+          if (sentSuccessfully) break;
+          
+          try {
+            console.log(`Explorando servicio: ${service.uuid}`);
+            const characteristics = await service.getCharacteristics();
+            console.log(`Características encontradas en ${service.uuid}:`, characteristics.map((c: any) => ({
+              uuid: c.uuid,
+              write: c.properties.write,
+              writeWithoutResponse: c.properties.writeWithoutResponse
+            })));
+
+            for (const char of characteristics) {
+              if (sentSuccessfully) break;
+              
+              // Buscar característica que soporte escritura
+              if (char.properties.write || char.properties.writeWithoutResponse) {
+                try {
+                  console.log(`✓ Enviando comando via ${char.uuid} (servicio: ${service.uuid})`);
+                  await this.sendCommandToCharacteristic(char, command);
+                  console.log(`✅ Comando ZPL enviado exitosamente via ${char.uuid}`);
+                  sentSuccessfully = true;
+                } catch (charError) {
+                  console.warn(`❌ Error con característica ${char.uuid}:`, charError);
+                }
+              } else {
+                console.log(`⏭️ Característica ${char.uuid} no soporta escritura`);
+              }
+            }
+          } catch (serviceError) {
+            console.warn(`❌ Error accediendo a servicio ${service.uuid}:`, serviceError);
+          }
+        }
+
+        if (!sentSuccessfully) {
+          throw new Error('No se encontró ninguna característica de escritura funcional en el dispositivo');
+        }
+
+      } catch (generalError) {
+        console.error('Error general enviando comando ZPL:', generalError);
+        throw generalError;
+      }
+
+      } catch (serviceError) {
+        console.warn('Servicio específico no disponible, intentando método genérico:', serviceError);
+
+        // Fallback: buscar cualquier característica de escritura
+        const services = await server.getPrimaryServices();
+        let sentSuccessfully = false;
+
+        for (const service of services) {
+          try {
+            const characteristics = await service.getCharacteristics();
+            for (const char of characteristics) {
+              // Buscar característica que soporte escritura
+              if ((char.properties.write || char.properties.writeWithoutResponse) && !sentSuccessfully) {
+                console.log(`Intentando envío via característica: ${char.uuid}`);
+
+                // Convertir comando a bytes
+                const encoder = new TextEncoder();
+                const data = encoder.encode(command);
+
+                // Enviar datos en chunks para mayor compatibilidad
+                const chunkSize = 20;
+                for (let i = 0; i < data.length; i += chunkSize) {
+                  const chunk = data.slice(i, i + chunkSize);
+
+                  if (char.properties.writeWithoutResponse) {
+                    await char.writeValueWithoutResponse(chunk);
+                  } else {
+                    await char.writeValueWithResponse(chunk);
+                  }
+
+                  // Pequeño delay entre chunks
+                  await new Promise(resolve => setTimeout(resolve, 10));
+                }
+
+                sentSuccessfully = true;
+                console.log('Comando ZPL enviado exitosamente via método genérico');
+                break;
+              }
+            }
+            if (sentSuccessfully) break;
+          } catch (charError) {
+            console.warn(`Error con característica del servicio ${service.uuid}:`, charError);
+          }
+        }
+
+        if (!sentSuccessfully) {
+          throw new Error('No se pudo encontrar una característica de escritura válida');
+        }
+      }
 
       console.log('Comando ZPL enviado exitosamente');
+
     } catch (error) {
       console.error('Error enviando comando ZPL:', error);
       throw new Error(`Error enviando comando a impresora Zebra: ${error instanceof Error ? error.message : 'Error desconocido'}`);
@@ -340,13 +571,88 @@ export class BluetoothService {
     try {
       console.log(`Enviando comando ESC/POS a ${printer.name}:`, command);
 
-      // Simular delay de impresión
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      if (!('bluetooth' in navigator)) {
+        throw new Error('Bluetooth no soportado en este navegador');
+      }
 
-      console.log('Comando ESC/POS enviado exitosamente');
+      let device = printer.bluetoothDevice;
 
-      // Para testing, también mostrar preview
-      this.showPrintPreview(command, printer.name);
+      // Si no tenemos referencia del dispositivo, buscarlo
+      if (!device) {
+        // Usar acceptAllDevices para obtener acceso a todos los servicios
+        device = await navigator.bluetooth.requestDevice({
+          filters: [{ name: printer.name }],
+          optionalServices: [] // Array vacío para permitir acceso a todos los servicios
+        });
+        // Almacenar referencia para uso futuro
+        printer.bluetoothDevice = device;
+      }
+
+      if (!device.gatt) {
+        throw new Error('GATT no disponible en el dispositivo');
+      }
+
+      // Conectar si no está conectado
+      let server;
+      if (!device.gatt.connected) {
+        server = await device.gatt.connect();
+      } else {
+        server = device.gatt;
+      }
+
+      console.log('Conectado al dispositivo GATT');
+
+      try {
+        // Obtener todos los servicios disponibles del dispositivo
+        const allServices = await server.getPrimaryServices();
+        console.log('Servicios disponibles en el dispositivo:', allServices.map((s: any) => s.uuid));
+
+        let sentSuccessfully = false;
+
+        // Buscar directamente en todos los servicios disponibles
+        for (const service of allServices) {
+          if (sentSuccessfully) break;
+          
+          try {
+            console.log(`Explorando servicio: ${service.uuid}`);
+            const characteristics = await service.getCharacteristics();
+            console.log(`Características encontradas en ${service.uuid}:`, characteristics.map((c: any) => ({
+              uuid: c.uuid,
+              write: c.properties.write,
+              writeWithoutResponse: c.properties.writeWithoutResponse
+            })));
+
+            for (const char of characteristics) {
+              if (sentSuccessfully) break;
+              
+              // Buscar característica que soporte escritura
+              if (char.properties.write || char.properties.writeWithoutResponse) {
+                try {
+                  console.log(`✓ Enviando comando ESC/POS via ${char.uuid} (servicio: ${service.uuid})`);
+                  await this.sendCommandToCharacteristic(char, command);
+                  console.log(`✅ Comando ESC/POS enviado exitosamente via ${char.uuid}`);
+                  sentSuccessfully = true;
+                } catch (charError) {
+                  console.warn(`❌ Error con característica ${char.uuid}:`, charError);
+                }
+              } else {
+                console.log(`⏭️ Característica ${char.uuid} no soporta escritura`);
+              }
+            }
+          } catch (serviceError) {
+            console.warn(`❌ Error accediendo a servicio ${service.uuid}:`, serviceError);
+          }
+        }
+
+        if (!sentSuccessfully) {
+          throw new Error('No se encontró ninguna característica de escritura funcional en el dispositivo');
+        }
+
+      } catch (generalError) {
+        console.error('Error general enviando comando ESC/POS:', generalError);
+        throw generalError;
+      }
+
     } catch (error) {
       console.error('Error enviando comando ESC/POS:', error);
       throw new Error(`Error enviando comando a impresora ESC/POS: ${error instanceof Error ? error.message : 'Error desconocido'}`);
@@ -411,7 +717,14 @@ export class BluetoothService {
   private async savePrinters(): Promise<void> {
     try {
       const printers = this.connectedPrinters.value;
-      await this.storage.set(this.STORAGE_KEY, printers);
+
+      // Crear una copia sin la referencia del dispositivo Bluetooth para guardar
+      const printersToSave = printers.map(printer => {
+        const { bluetoothDevice, ...printerWithoutDevice } = printer;
+        return printerWithoutDevice;
+      });
+
+      await this.storage.set(this.STORAGE_KEY, printersToSave);
 
       // Actualizar configuración
       this.connectionConfig.next({

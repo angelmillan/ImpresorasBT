@@ -36,10 +36,13 @@ import {
   settings,
   informationCircle,
   time,
-  checkmark
+  checkmark,
+  help,
+  shield
 } from 'ionicons/icons';
 
 import { BluetoothService } from '../services/bluetooth.service';
+import { PermissionService } from '../services/permission.service';
 import { BluetoothPrinter, ConnectionConfig } from '../interfaces/printer.interface';
 
 @Component({
@@ -85,6 +88,7 @@ export class Tab1Page implements OnInit, OnDestroy {
 
   constructor(
     private bluetoothService: BluetoothService,
+    private permissionService: PermissionService,
     private alertController: AlertController,
     private toastController: ToastController
   ) {
@@ -99,7 +103,9 @@ export class Tab1Page implements OnInit, OnDestroy {
       settings,
       informationCircle,
       time,
-      checkmark
+      checkmark,
+      help,
+      shield
     });
   }
 
@@ -332,6 +338,22 @@ Fecha: ${new Date().toLocaleString()}
     } catch (error) {
       console.error('Error actualizando configuración:', error);
       await this.showToast('Error actualizando configuración', 'danger');
+    }
+  }
+
+  async showPermissionHelp() {
+    await this.permissionService.showPermissionHelp();
+  }
+
+  async checkPermissions() {
+    const hasPermission = await this.permissionService.requestBluetoothPermission(
+      'verificar el estado de las conexiones'
+    );
+
+    if (hasPermission) {
+      await this.showToast('✅ Permisos de Bluetooth verificados', 'success');
+    } else {
+      await this.showToast('❌ Permisos de Bluetooth no otorgados', 'warning');
     }
   }
 
